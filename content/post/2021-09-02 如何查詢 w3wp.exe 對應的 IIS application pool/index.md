@@ -5,7 +5,6 @@ categories:
     - Windows
 tags:
     - IIS
-    - .NET
     - Windows
 ---
 
