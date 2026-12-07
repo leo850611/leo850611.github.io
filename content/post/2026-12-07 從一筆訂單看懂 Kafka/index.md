@@ -18,10 +18,10 @@ draft: false
 
 ### Producer、Topic、Broker、Consumer
 
-- **Producer（生產者）**負責寫入事件。例如訂單服務會寫入 `OrderCreated`。
-- **Topic（主題）**是存放某一類事件的地方。`order-events` 裡放的是訂單事件。
+- **Producer（生產者）** 負責寫入事件。例如訂單服務會寫入 `OrderCreated`。
+- **Topic（主題）** 是存放某一類事件的地方。`order-events` 裡放的是訂單事件。
 - **Broker** 是 Kafka 叢集中的伺服器，負責儲存資料並處理讀寫請求。
-- **Consumer（消費者）**負責讀取事件。付款服務讀取 `OrderCreated` 時是 Consumer，寫入 `OrderPaid` 時是 Producer。
+- **Consumer（消費者）** 負責讀取事件。付款服務讀取 `OrderCreated` 時是 Consumer，寫入 `OrderPaid` 時是 Producer。
 
 ### Partition 與 Message Key
 
@@ -38,13 +38,13 @@ draft: false
 | 直接指定分區 | 指定事件要寫入哪個分區，例如 Partition 2。 |
 | 自訂 Partitioner | 由應用程式依自己的規則選擇分區。 |
 
-以 `OrderCreated` 為例，Key 是 `A1001`，**Value（內容）**可以包含事件 ID、事件類型、訂單編號和金額。在本文的 Key 雜湊策略下，Producer 用 Key 計算分區，Consumer 從 Value 取得處理訂單需要的資料。
+以 `OrderCreated` 為例，Key 是 `A1001`，**Value（內容）** 可以包含事件 ID、事件類型、訂單編號和金額。在本文的 Key 雜湊策略下，Producer 用 Key 計算分區，Consumer 從 Value 取得處理訂單需要的資料。
 
 如果 `order-events` 從 3 個分區擴成 6 個，同一個 Key 算出的分區也可能變動。`A1001` 的後續事件可能寫入另一個分區，先前寫入的事件仍留在原來的位置。新舊事件分散在不同分區後，Consumer 可能先讀到 `OrderPaid`，才讀到 `OrderCreated`。
 
 ### Replication
 
-Kafka 可以把每個分區的資料複寫到不同 Broker。這個機制叫 **Replication（複寫）**。假設有三台 Broker，`order-events` 的 **Replication Factor（複寫因子）**設為 3，每個分區就有三份 **Replica（副本）**，分別放在三台 Broker 上。
+Kafka 可以把每個分區的資料複寫到不同 Broker。這個機制叫 **Replication（複寫）**。假設有三台 Broker，`order-events` 的 **Replication Factor（複寫因子）** 設為 3，每個分區就有三份 **Replica（副本）**，分別放在三台 Broker 上。
 
 以 Partition 1 為例，其中一份是 **Leader**，負責接收寫入。預設情況下，Consumer 也會從 Leader 讀取。另兩份 **Follower** 會從 Leader 複寫資料。Leader 所在的 Broker 掛掉時，只要還有符合資格的副本，Kafka 就可以選出新的 Leader，讓 `A1001` 的事件繼續被讀取。
 
@@ -81,7 +81,7 @@ Kafka 可以把每個分區的資料複寫到不同 Broker。這個機制叫 **R
 
 負責寄信的下游 Consumer 設定 `isolation.level=read_committed`，讀到已提交的 `NotificationRequested` 後才寄信。寄信本身在 Kafka 交易範圍之外。
 
-外部金流的扣款也在 Kafka 交易範圍之外。如果金流支援**冪等鍵（idempotency key）**，重試同一次付款時就帶上原本的鍵，金流可以用它辨識已經扣過的款項。
+外部金流的扣款也在 Kafka 交易範圍之外。如果金流支援 **冪等鍵（idempotency key）**，重試同一次付款時就帶上原本的鍵，金流可以用它辨識已經扣過的款項。
 
 付款服務每次讀到 `OrderCreated`，都先用事件 ID 查 `paymentAttemptId`。查得到就沿用，查不到就在資料庫建立一筆付款嘗試。確認 `paymentAttemptId` 已保存後，才用它當冪等鍵呼叫金流。
 
