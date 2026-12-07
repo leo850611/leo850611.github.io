@@ -12,7 +12,11 @@ draft: false
 
 ### 情境
 
-假設你在購物網站下了一筆訂單，編號是 `A1001`。訂單服務建立訂單後，把 `OrderCreated`（訂單已建立）寫入 Kafka 的 `order-events`。付款服務讀到它就去扣款，通知服務讀到同一筆事件就寄出訂單成立通知。
+訂單建立後，付款服務要扣款，通知服務要寄出訂單成立通知。訂單服務把事件寫入 Kafka，兩個服務就能按各自的進度讀取。就算通知服務暫時離線，付款仍能繼續，通知服務恢復後再接著讀。
+
+接下來用訂單 `A1001`，看看事件如何分區、由不同服務讀取，以及處理失敗時怎麼重試。
+
+訂單服務建立訂單後，把 `OrderCreated`（訂單已建立）寫入 Kafka 的 `order-events`。付款服務讀到它就去扣款，通知服務讀到同一筆事件就寄出訂單成立通知。
 
 扣款成功後，付款服務把 `OrderPaid`（付款已完成）寫入同一個 Topic。通知服務讀到它，就寄出付款成功通知。
 
@@ -63,7 +67,7 @@ Kafka 可以把每個分區的資料複寫到不同 Broker。這個機制叫 **R
 
 ### Offset
 
-**Offset** 是事件在分區裡的位置。假設 `A1001` 的 `OrderCreated` 位於 Partition 1、Offset 41，付款群組上次提交的讀取位置也是 41。處理完這筆事件後，付款群組可以提交 Offset 42，記下下次要從 42 繼續讀。通知群組在同一個分區也有自己的提交進度。
+**Offset** 是事件在分區裡的位置。假設 `A1001` 的 `OrderCreated` 位於 Partition 1、Offset 41。付款群組上次提交的 Offset 是 41，代表下次要從 Offset 41 開始讀，這筆事件尚未被標記為處理完成。處理完這筆事件後，付款群組可以提交 Offset 42，記下下次要從 42 繼續讀。通知群組在同一個分區也有自己的提交進度。
 
 如果付款服務在提交 Offset 42 前當機，重啟或由其他實例接手時，就會從上次提交的 41 重讀。如果當機前已經提交 42，就會從 42 繼續讀。
 
@@ -80,6 +84,8 @@ Kafka 可以把每個分區的資料複寫到不同 Broker。這個機制叫 **R
 在這個例子裡，對同一分區、同一 Offset 的輸入，只會有一份成功提交的輸出。如果上游把同一筆事件連同原本的事件 ID 寫入同一分區兩次，兩筆事件會各占一個 Offset，仍可能各產生一筆輸出。
 
 負責寄信的下游 Consumer 設定 `isolation.level=read_committed`，讀到已提交的 `NotificationRequested` 後才寄信。寄信本身在 Kafka 交易範圍之外。
+
+### 實務：避免重複扣款
 
 外部金流的扣款也在 Kafka 交易範圍之外。如果金流支援 **冪等鍵（idempotency key）**，重試同一次付款時就帶上原本的鍵，金流可以用它辨識已經扣過的款項。
 
@@ -99,6 +105,8 @@ Kafka 可以把每個分區的資料複寫到不同 Broker。這個機制叫 **R
 2. **Exponential Backoff（指數退避）**。第一次可以等 1 秒再寄，還是失敗就等 2 秒，再失敗就等 4 秒、8 秒。每次等待加倍，讓還在故障的寄信服務少接一些請求。寄送成功後，重試 Consumer 就提交重試 Topic 該分區的 Offset。
 3. **Dead Letter Topic（死信 Topic）**。達到嘗試上限後，重試 Consumer 把事件寫入 `order-notification.deadletter`，確認寫入成功後再提交重試 Topic 的 Offset。值班人員可以查到哪一筆通知失敗，再決定是否補寄。
 
+Retry Topic 負責存放待重試的事件，等待多久、何時再試，由 Consumer 或框架安排。把失敗事件移到 Retry Topic 後，後續事件可以繼續處理。例如 `A1001` 的通知還在等重試，後來訂單的通知就可能先寄出。如果業務在意處理順序，就要考慮是否接受這個取捨。
+
 ### A1001 的事件流程
 
 ![A1001 的訂單事件流程圖。OrderCreated 寫入 order-events Topic 的 Partition 1，付款與通知群組依各自的 Offset 讀取。付款群組用事件 ID 取得 paymentAttemptId，拿它當冪等鍵呼叫外部金流，再把 OrderPaid 寫入同一分區，確認寫入成功後才提交 Offset。通知群組處理 OrderPaid 時，先用 paymentAttemptId 查是否已寄。寄送失敗時，事件寫入 order-notification.retry，由重試 Consumer 依 1、2、4、8 秒退避再寄。寄送成功就提交重試 Topic 的 Offset；達到上限仍失敗，就寫入 order-notification.deadletter。](kafka-order-flow.png)
@@ -117,4 +125,5 @@ Kafka 可以把每個分區的資料複寫到不同 Broker。這個機制叫 **R
 > [Apache Kafka ProducerRecord API](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/producer/ProducerRecord.html)  
 > [Apache Kafka 分區擴充說明](https://kafka.apache.org/44/operations/basic-kafka-operations/#modifying-topics)  
 > [Apache Kafka 處理語意說明](https://kafka.apache.org/44/design/design/#message-delivery-semantics)  
-> [Apache Kafka 交易說明](https://kafka.apache.org/44/design/design/#using-transactions)
+> [Apache Kafka 交易說明](https://kafka.apache.org/44/design/design/#using-transactions)  
+> [Spring Kafka Retry Topic 運作方式](https://docs.spring.io/spring-kafka/reference/retrytopic/how-the-pattern-works.html)
