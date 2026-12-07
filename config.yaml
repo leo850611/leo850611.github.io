@@ -17,9 +17,8 @@ services:
 # See themes/hugo-theme-stack/i18n for available languages
 DefaultContentLanguage: zh-hant-tw
 
-# Set hasCJKLanguage to true if DefaultContentLanguage is in [zh-cn ja ko]
-# This will make .Summary and .WordCount behave correctly for CJK languages.
-hasCJKLanguage: false
+# Detect Chinese, Japanese, and Korean text for summaries and reading estimates.
+hasCJKLanguage: true
 
 # Only the homepage gets an RSS feed; disable it for sections and taxonomy (categories/tags) pages
 outputs:
