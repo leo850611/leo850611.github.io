@@ -2,7 +2,7 @@
 title: "漏洞回報 健檢中心醫療資料存取控制缺陷"
 date: 2022-08-28
 categories:
-    - Vulnerability
+    - Security
 tags:
     - Vulnerability
     - Security
