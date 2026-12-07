@@ -190,6 +190,7 @@ menu:
           url: https://github.com/leo850611
           params:
               icon: brand-github
+              newTab: true
 
         # - identifier: twitter
           # name: Twitter
