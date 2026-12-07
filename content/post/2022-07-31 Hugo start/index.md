@@ -3,7 +3,7 @@ title: Hugo start
 date: 2022-07-31
 slug: hugo-start
 categories:
-    - Hugo
+    - Others
 tags:
     - Hugo
 image: hugo-logo.svg
