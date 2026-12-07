@@ -2,7 +2,7 @@
 title: "如何對 protected method 做 unit test"
 date: 2022-09-18
 categories:
-    - Unit Test
+    - Programming
 tags:
     - Unit Test
 ---

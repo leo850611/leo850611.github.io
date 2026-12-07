@@ -3,7 +3,7 @@ title: "使用 Autofac KeyFilter Attribute 在相同介面注入不同實體"
 date: 2022-07-22
 slug: autofac-keyfilter-attribute
 categories:
-    - .NET
+    - Programming
 tags:
     - .NET
     - Autofac

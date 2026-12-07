@@ -2,7 +2,7 @@
 title: "如何查詢 w3wp.exe 對應的 IIS Application Pool"
 date: 2021-09-02
 categories:
-    - IIS
+    - Windows
 tags:
     - IIS
     - .NET
