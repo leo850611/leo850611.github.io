@@ -29,7 +29,11 @@ draft: false
 
 ### Partition 與 Message Key
 
-假設 `order-events` 有三個 **Partition（分區）**，編號是 0、1、2。每個分區會按寫入順序記下自己的事件，不同分區可以同時讀取。
+在 Kafka 裡，一個 Topic 由一個或多個 **Partition（分區）** 組成。每筆事件會寫入其中一個分區，各分區按自己的寫入順序保存事件。
+
+![Kafbat UI 的 order-events Topic 示意圖。上方顯示 3 個分區與複寫因子 3，下方表格列出分區 0、1、2。](kafbat-order-events-overview.png)
+
+以 `order-events` 為例，假設它有三個分區，編號是 0、1、2。不同分區可以平行讀取，讓多個 Consumer 同時處理訂單事件。
 
 如果想照順序讀到 `A1001` 的訂單建立和付款結果，可以讓兩個服務在寫入事件時，都用 `orderId` 的值 `A1001` 當作 Kafka 訊息的 **Key**。
 
