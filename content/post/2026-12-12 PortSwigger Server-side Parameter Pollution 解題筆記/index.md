@@ -11,6 +11,8 @@ image: server-side-parameter-pollution.png
 draft: false
 ---
 
+忘記密碼表單送出後，後端可能還要向內部 API 查詢帳號資料。如果後端直接把使用者輸入拼進查詢網址，輸入中的特殊字元就可能改變內部請求的參數結構。這就是這題的 Server-side Parameter Pollution（SSPP，伺服器端參數污染）。
+
 ## 正常請求與回應
 
 正常流程會回傳遮蔽過的信箱。以下節錄請求行和表單 body，對照後續測試的回應。 [PortSwigger Lab](https://portswigger.net/web-security/api-testing/server-side-parameter-pollution/lab-exploiting-server-side-parameter-pollution-in-query-string)
@@ -85,7 +87,12 @@ username=any%26field=type#
 {"type":"ClientError","code":400,"error":"Invalid username."}
 ```
 
-表單先用未編碼的 `&` 分欄，再將欄位值中的 `%26` 解碼成 `&`。兩種錯誤支持後端分別判讀 `username` 和 `field` 的推測。 [WHATWG URL Standard 的表單解析規則](https://url.spec.whatwg.org/#urlencoded-parsing)
+同一個 `&` 在兩次解析中扮演不同的角色。
+
+1. **解析外層表單。** 後端先用未編碼的 `&` 分隔欄位，再把 `%26` 解碼成 `&`。此時這個 `&` 仍是欄位值的一部分。 [WHATWG URL Standard 的表單解析規則](https://url.spec.whatwg.org/#urlencoded-parsing)
+2. **解析內部請求。** 如果後端直接把解碼後的值拼進新的 URL，內部 API 解析 query string 時，就可能把這個 `&` 當成參數分隔符號。因此，後端組新 URL 時需要重新編碼每個參數值。
+
+這也能解釋前面兩種錯誤。既有帳號收到欄位名稱錯誤，換成不存在的帳號則收到使用者名稱錯誤，支持後端分別判讀 `username` 和 `field` 的推測。
 
 ## `#` 為什麼會截斷內部請求？
 
