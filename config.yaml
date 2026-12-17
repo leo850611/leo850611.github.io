@@ -27,6 +27,12 @@ outputs:
     taxonomy: [HTML]
     term: [HTML]
 
+cascade:
+    - target:
+          path: /tags{,/**}
+      sitemap:
+          disable: true
+
 permalinks:
     post: /p/:slug/
     page: /:slug/
